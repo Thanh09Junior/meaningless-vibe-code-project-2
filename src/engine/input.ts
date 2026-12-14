@@ -35,6 +35,7 @@ const CHEAT_SEQUENCE = ['up', 'down', 'up', 'down', 'left', 'right'] as const;
 
 export class InputManager {
   private keys = new Set<string>();
+  private latchedKeys = new Set<string>();
   private touch: Partial<PlayerInputState> = {};
   private cheatIndex = 0;
   public cheatUnlocked = false;
@@ -97,6 +98,7 @@ export class InputManager {
         this._checkCheatCode(e.code);
       }
       this.keys.add(e.code);
+      this.latchedKeys.add(e.code);
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -105,6 +107,7 @@ export class InputManager {
 
     const handleBlur = () => {
       this.keys.clear();
+      this.latchedKeys.clear();
       this.touch = {};
       this.onFocusLossCallback?.();
     };
@@ -112,6 +115,7 @@ export class InputManager {
     const handleVisibility = () => {
       if (document.hidden) {
         this.keys.clear();
+        this.latchedKeys.clear();
         this.touch = {};
         this.onFocusLossCallback?.();
       }
@@ -144,6 +148,7 @@ export class InputManager {
 
   clearPressedKeys(): void {
     this.keys.clear();
+    this.latchedKeys.clear();
     this.touch = {};
   }
 
@@ -223,7 +228,7 @@ export class InputManager {
   }
 
   private _pollKeys(map: KeyBindings, allowArrowsFallback: boolean): PlayerInputState {
-    const k = (code: string) => this.keys.has(code);
+    const k = (code: string) => this.keys.has(code) || this.latchedKeys.has(code);
     return {
       left: k(map.left) || (allowArrowsFallback && k('ArrowLeft')),
       right: k(map.right) || (allowArrowsFallback && k('ArrowRight')),
@@ -264,8 +269,9 @@ export class InputManager {
     };
 
     // P2 drop-in: pressing P2 jump, shoot, or Enter on numpad / Enter
-    const p2Join = p2.jump || p2.shoot || this.keys.has('NumpadEnter');
+    const p2Join = p2.jump || p2.shoot || this.keys.has('NumpadEnter') || this.latchedKeys.has('NumpadEnter');
 
+    this.latchedKeys.clear();
     return { p1, p2, p2Join };
   }
 }

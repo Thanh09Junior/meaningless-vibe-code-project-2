@@ -567,6 +567,9 @@ export class Simulation {
     this.continuesLeft--;
     this.needsContinue = false;
     this.gameOver = false;
+    this.hitStopTimer = 0;
+    this.shakeTimer = 0;
+    this.flashTimer = 0;
     const lives = this.cheatLives ? CHEAT_LIVES : DIFFICULTIES[this.difficulty].lives;
     const cp =
       this.activeCheckpointIndex >= 0 ? this.stage.checkpoints[this.activeCheckpointIndex] : null;
