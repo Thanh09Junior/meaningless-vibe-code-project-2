@@ -6,7 +6,14 @@ import { InputManager } from './engine/input';
 import { DEFAULT_P1_KEYS, SaveManager } from './engine/storage';
 import { Renderer } from './render/renderer';
 import { Simulation } from './sim/simulation';
-import type { DifficultyId, GameMode, GameScreen, KeyBindings, PlayerInputState } from './types';
+import type {
+  DifficultyId,
+  GameMode,
+  GameScreen,
+  GamepadBindings,
+  KeyBindings,
+  PlayerInputState,
+} from './types';
 
 class IronVanguardApp {
   private readonly canvas: HTMLCanvasElement;
@@ -236,6 +243,34 @@ class IronVanguardApp {
     if (muteBtn) muteBtn.textContent = s.muted ? 'AUDIO: OFF' : 'AUDIO: ON';
 
     this._renderRemapGrid();
+    this._renderPadRemapGrid();
+  }
+
+  private _renderPadRemapGrid(): void {
+    const grid = document.getElementById('pad-remap-grid');
+    if (!grid) return;
+    const pad = this.save.getSettings().p1Pad;
+    const actions: Array<{ key: keyof GamepadBindings; label: string }> = [
+      { key: 'jump', label: 'Pad Jump' },
+      { key: 'shoot', label: 'Pad Shoot' },
+      { key: 'aimLock', label: 'Pad Lock' },
+      { key: 'pause', label: 'Pad Pause' },
+    ];
+    grid.innerHTML = '';
+    for (const act of actions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn remap-btn';
+      btn.innerHTML = `<span>${act.label}</span><span style="color:#00e5ff">BTN ${pad[act.key]}</span>`;
+      btn.addEventListener('click', () => {
+        const cur = this.save.getSettings();
+        const nextBtn = (cur.p1Pad[act.key] + 1) % 12;
+        this.save.updateSettings({ p1Pad: { ...cur.p1Pad, [act.key]: nextBtn } });
+        this.input.setSettings(this.save.getSettings());
+        this._renderPadRemapGrid();
+      });
+      grid.appendChild(btn);
+    }
   }
 
   private _renderRemapGrid(): void {
@@ -310,9 +345,13 @@ class IronVanguardApp {
       this._showScreen(this.returnScreen);
     });
     click('btn-reset-keys', () => {
-      this.save.updateSettings({ p1Keys: { ...DEFAULT_P1_KEYS } });
+      this.save.updateSettings({
+        p1Keys: { ...DEFAULT_P1_KEYS },
+        p1Pad: { jump: 0, shoot: 2, aimLock: 4, pause: 9 },
+      });
       this.input.setSettings(this.save.getSettings());
       this._renderRemapGrid();
+      this._renderPadRemapGrid();
     });
 
     click('btn-next-stage', () => {

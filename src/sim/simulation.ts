@@ -1038,7 +1038,7 @@ export class Simulation {
       if (targetY < this.camY) {
         this.camY += (targetY - this.camY) * Math.min(1, dt * 8);
       }
-      if (this.camY <= this.stage.bossArenaStart + 2) {
+      if (this.camY <= this.stage.bossArenaStart + 52) {
         this.camY = this.stage.bossArenaStart;
         this._enterBossArena();
       }
