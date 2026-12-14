@@ -209,7 +209,14 @@ describe('M1 Stable Core', () => {
     input.onCheat(() => {
       triggered = true;
     });
-    const seq: Array<'up' | 'down' | 'left' | 'right'> = ['up', 'down', 'up', 'down', 'left', 'right'];
+    const seq: Array<'up' | 'down' | 'left' | 'right'> = [
+      'up',
+      'down',
+      'up',
+      'down',
+      'left',
+      'right',
+    ];
     for (const d of seq) {
       input.feedCheatDirection(d);
     }

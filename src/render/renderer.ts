@@ -94,7 +94,7 @@ export class Renderer {
       ctx.globalAlpha = 0.09;
       for (let i = 0; i < 3; i++) {
         const bx =
-          (((i * 150 - cx * 0.12) % (LOGICAL_W + 100)) + (LOGICAL_W + 100)) % (LOGICAL_W + 100) -
+          ((((i * 150 - cx * 0.12) % (LOGICAL_W + 100)) + (LOGICAL_W + 100)) % (LOGICAL_W + 100)) -
           50;
         const sway = Math.sin(t * 0.8 + i * 2.1) * 42;
         ctx.fillStyle = i % 2 === 0 ? PALETTE.cyan : PALETTE.crimson;
@@ -707,7 +707,9 @@ export class Renderer {
       ctx.fillStyle = flash ? PALETTE.white : p3 ? '#8c1d40' : '#4a5678';
       ctx.fillRect(sx + 8, sy + 10, b.w - 16, b.h - 20);
       ctx.fillStyle =
-        b.telegraphTimer > 0 && Math.floor(sim.time * 18) % 2 === 0 ? PALETTE.crimson : PALETTE.steel;
+        b.telegraphTimer > 0 && Math.floor(sim.time * 18) % 2 === 0
+          ? PALETTE.crimson
+          : PALETTE.steel;
       ctx.fillRect(sx - 12, sy + 16, 22, 16);
       ctx.fillStyle = '#181c2e';
       ctx.fillRect(sx + 18, sy - 10, 44, 18);
@@ -892,6 +894,14 @@ export class Renderer {
       ctx.fillText(`x${p2.lives}`, 172, 11);
       ctx.fillStyle = WEAPONS[p2.weapon].color;
       ctx.fillText(`[${p2.weapon}]`, 191, 11);
+      if (p2.barrierTimer > 0) {
+        ctx.fillStyle = PALETTE.cyan;
+        ctx.fillText('B', 210, 11);
+      }
+      if (p2.rapidFireTimer > 0) {
+        ctx.fillStyle = '#f72585';
+        ctx.fillText('F', 218, 11);
+      }
     } else {
       ctx.fillStyle = '#6c7a9c';
       ctx.fillText('P2:DROP-IN', 158, 11);

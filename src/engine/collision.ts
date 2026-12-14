@@ -22,7 +22,12 @@ export function sweptRectOverlap(
   const maxX = Math.max(prevX, nextX) + w;
   const minY = Math.min(prevY, nextY);
   const maxY = Math.max(prevY, nextY) + h;
-  if (maxX <= target.x || minX >= target.x + target.w || maxY <= target.y || minY >= target.y + target.h) {
+  if (
+    maxX <= target.x ||
+    minX >= target.x + target.w ||
+    maxY <= target.y ||
+    minY >= target.y + target.h
+  ) {
     return false;
   }
 

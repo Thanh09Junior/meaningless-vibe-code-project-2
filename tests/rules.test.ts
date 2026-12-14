@@ -186,6 +186,40 @@ describe('M2 Gameplay Rules (God Mode OFF)', () => {
     for (let i = 0; i < 25; i++) simShield.step(fShoot);
     expect(simShield.enemies[0].hp).toBeLessThan(10); // Pierced by Laser!
   });
+
+  it('continueRun resets camera and boss arena cleanly after camera advancement in vertical and horizontal stages (P0 regression)', () => {
+    // Vertical stage (Stage 2): climb past Checkpoint 2 (respawnY=692) to camY=280, lose all lives, continue -> must NOT death-loop
+    const simV = new Simulation({ seed: 55, difficulty: 'normal', stageId: 2 });
+    simV.activeCheckpointIndex = 1; // Checkpoint 2 (respawnY = 692)
+    simV.camY = 280;
+    simV.inBossArena = true;
+    simV.needsContinue = true;
+    simV.players[0].lives = 0;
+    simV.players[0].alive = false;
+
+    expect(simV.continueRun()).toBe(true);
+    expect(simV.inBossArena).toBe(false);
+    expect(simV.camY).toBeGreaterThan(500);
+    for (let i = 0; i < 30; i++) simV.step(createEmptyFrameInput());
+    expect(simV.players[0].alive).toBe(true);
+    expect(simV.players[0].lives).toBe(3);
+
+    // Horizontal stage (Stage 1): advance camera into boss arena, continue at Checkpoint 1 -> camera snaps back cleanly
+    const simH = new Simulation({ seed: 56, difficulty: 'normal', stageId: 1 });
+    simH.activeCheckpointIndex = 0; // Checkpoint 1 (respawnX = 1380)
+    simH.camX = 3840;
+    simH.inBossArena = true;
+    simH.needsContinue = true;
+    simH.players[0].lives = 0;
+    simH.players[0].alive = false;
+
+    expect(simH.continueRun()).toBe(true);
+    expect(simH.inBossArena).toBe(false);
+    expect(simH.camX).toBeLessThan(1500);
+    simH.step(createEmptyFrameInput());
+    expect(simH.players[0].x).toBeGreaterThanOrEqual(1375);
+    expect(simH.players[0].x).toBeLessThanOrEqual(1400);
+  });
 });
 
 describe('M2 Vertical Slice Completion (God Mode ON — Labeled Bot Run)', () => {

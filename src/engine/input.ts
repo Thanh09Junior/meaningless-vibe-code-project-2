@@ -41,7 +41,7 @@ export class InputManager {
   public cheatUnlocked = false;
   public connectedGamepads = 0;
 
-  private remapCallback: ((code: string) => void) | null = null;
+  private remapCallback: ((code: string | null) => void) | null = null;
   private onCheatCallback: (() => void) | null = null;
   private onFocusLossCallback: (() => void) | null = null;
   private onGamepadChangeCallback: ((count: number) => void) | null = null;
@@ -72,7 +72,7 @@ export class InputManager {
     this.onGamepadChangeCallback = cb;
   }
 
-  startKeyRemap(cb: (code: string) => void): void {
+  startKeyRemap(cb: (code: string | null) => void): void {
     this.remapCallback = cb;
   }
 
@@ -89,9 +89,7 @@ export class InputManager {
         e.preventDefault();
         const cb = this.remapCallback;
         this.remapCallback = null;
-        if (e.code !== 'Escape') {
-          cb(e.code);
-        }
+        cb(e.code === 'Escape' ? null : e.code);
         return;
       }
       if (!e.repeat) {
@@ -131,6 +129,7 @@ export class InputManager {
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('gamepadconnected', handlePadChange);
     window.addEventListener('gamepaddisconnected', handlePadChange);
+    this._refreshGamepadCount();
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
@@ -269,7 +268,8 @@ export class InputManager {
     };
 
     // P2 drop-in: pressing P2 jump, shoot, or Enter on numpad / Enter
-    const p2Join = p2.jump || p2.shoot || this.keys.has('NumpadEnter') || this.latchedKeys.has('NumpadEnter');
+    const p2Join =
+      p2.jump || p2.shoot || this.keys.has('NumpadEnter') || this.latchedKeys.has('NumpadEnter');
 
     this.latchedKeys.clear();
     return { p1, p2, p2Join };

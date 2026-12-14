@@ -3,7 +3,7 @@ import { AudioEngine, type MusicTrack } from './audio/audioEngine';
 import { FIXED_DT, LOGICAL_H, LOGICAL_W } from './data/balance';
 import { STAGES } from './data/stages';
 import { InputManager } from './engine/input';
-import { DEFAULT_P1_KEYS, SaveManager } from './engine/storage';
+import { DEFAULT_P1_KEYS, DEFAULT_P2_KEYS, SaveManager } from './engine/storage';
 import { Renderer } from './render/renderer';
 import { Simulation } from './sim/simulation';
 import type {
@@ -30,6 +30,7 @@ class IronVanguardApp {
   private selectedMode: GameMode = '1p';
   private selectedDiff: DifficultyId = 'normal';
   private selectedStage = 1;
+  private remapPlayer: 1 | 2 = 1;
 
   private introTimer = 0;
   private prevPauseDown = false;
@@ -235,7 +236,8 @@ class IronVanguardApp {
     (document.getElementById('set-flash') as HTMLInputElement).checked = s.reduceFlash;
     (document.getElementById('set-cb') as HTMLInputElement).checked = s.colorblindBullets;
     (document.getElementById('set-scan') as HTMLInputElement).checked = s.scanlines;
-    (document.getElementById('set-assist-invuln') as HTMLInputElement).checked = s.assistExtraInvuln;
+    (document.getElementById('set-assist-invuln') as HTMLInputElement).checked =
+      s.assistExtraInvuln;
     (document.getElementById('set-assist-weapon') as HTMLInputElement).checked = s.assistKeepWeapon;
 
     document.getElementById('scanline-layer')?.classList.toggle('off', !s.scanlines);
@@ -249,7 +251,8 @@ class IronVanguardApp {
   private _renderPadRemapGrid(): void {
     const grid = document.getElementById('pad-remap-grid');
     if (!grid) return;
-    const pad = this.save.getSettings().p1Pad;
+    const settings = this.save.getSettings();
+    const pad = this.remapPlayer === 1 ? settings.p1Pad : settings.p2Pad;
     const actions: Array<{ key: keyof GamepadBindings; label: string }> = [
       { key: 'jump', label: 'Pad Jump' },
       { key: 'shoot', label: 'Pad Shoot' },
@@ -264,8 +267,13 @@ class IronVanguardApp {
       btn.innerHTML = `<span>${act.label}</span><span style="color:#00e5ff">BTN ${pad[act.key]}</span>`;
       btn.addEventListener('click', () => {
         const cur = this.save.getSettings();
-        const nextBtn = (cur.p1Pad[act.key] + 1) % 12;
-        this.save.updateSettings({ p1Pad: { ...cur.p1Pad, [act.key]: nextBtn } });
+        const curPad = this.remapPlayer === 1 ? cur.p1Pad : cur.p2Pad;
+        const nextBtn = (curPad[act.key] + 1) % 12;
+        if (this.remapPlayer === 1) {
+          this.save.updateSettings({ p1Pad: { ...cur.p1Pad, [act.key]: nextBtn } });
+        } else {
+          this.save.updateSettings({ p2Pad: { ...cur.p2Pad, [act.key]: nextBtn } });
+        }
         this.input.setSettings(this.save.getSettings());
         this._renderPadRemapGrid();
       });
@@ -276,7 +284,8 @@ class IronVanguardApp {
   private _renderRemapGrid(): void {
     const grid = document.getElementById('remap-grid');
     if (!grid) return;
-    const keys = this.save.getSettings().p1Keys;
+    const settings = this.save.getSettings();
+    const keys = this.remapPlayer === 1 ? settings.p1Keys : settings.p2Keys;
     const actions: Array<{ key: keyof KeyBindings; label: string }> = [
       { key: 'left', label: 'Left' },
       { key: 'right', label: 'Right' },
@@ -298,8 +307,13 @@ class IronVanguardApp {
         prompt?.classList.remove('hidden');
         this.input.startKeyRemap((code) => {
           prompt?.classList.add('hidden');
+          if (!code) return;
           const cur = this.save.getSettings();
-          this.save.updateSettings({ p1Keys: { ...cur.p1Keys, [act.key]: code } });
+          if (this.remapPlayer === 1) {
+            this.save.updateSettings({ p1Keys: { ...cur.p1Keys, [act.key]: code } });
+          } else {
+            this.save.updateSettings({ p2Keys: { ...cur.p2Keys, [act.key]: code } });
+          }
           this.input.setSettings(this.save.getSettings());
           this._renderRemapGrid();
         });
@@ -347,11 +361,24 @@ class IronVanguardApp {
     click('btn-reset-keys', () => {
       this.save.updateSettings({
         p1Keys: { ...DEFAULT_P1_KEYS },
+        p2Keys: { ...DEFAULT_P2_KEYS },
         p1Pad: { jump: 0, shoot: 2, aimLock: 4, pause: 9 },
+        p2Pad: { jump: 0, shoot: 2, aimLock: 4, pause: 9 },
       });
       this.input.setSettings(this.save.getSettings());
       this._renderRemapGrid();
       this._renderPadRemapGrid();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.remap-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.remapPlayer = btn.dataset.player === '2' ? 2 : 1;
+        document
+          .querySelectorAll('.remap-tab')
+          .forEach((b) => b.classList.toggle('active', b === btn));
+        this._renderRemapGrid();
+        this._renderPadRemapGrid();
+      });
     });
 
     click('btn-next-stage', () => {
@@ -386,7 +413,9 @@ class IronVanguardApp {
         this.audio.unlock();
         this.audio.playUiConfirm();
         this.selectedMode = (btn.dataset.mode as GameMode) ?? '1p';
-        document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        document
+          .querySelectorAll('.mode-btn')
+          .forEach((b) => b.classList.toggle('active', b === btn));
       });
     });
     document.querySelectorAll<HTMLButtonElement>('.diff-btn').forEach((btn) => {
@@ -394,7 +423,9 @@ class IronVanguardApp {
         this.audio.unlock();
         this.audio.playUiConfirm();
         this.selectedDiff = (btn.dataset.diff as DifficultyId) ?? 'normal';
-        document.querySelectorAll('.diff-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        document
+          .querySelectorAll('.diff-btn')
+          .forEach((b) => b.classList.toggle('active', b === btn));
       });
     });
 
@@ -407,8 +438,10 @@ class IronVanguardApp {
         reduceFlash: (document.getElementById('set-flash') as HTMLInputElement).checked,
         colorblindBullets: (document.getElementById('set-cb') as HTMLInputElement).checked,
         scanlines: (document.getElementById('set-scan') as HTMLInputElement).checked,
-        assistExtraInvuln: (document.getElementById('set-assist-invuln') as HTMLInputElement).checked,
-        assistKeepWeapon: (document.getElementById('set-assist-weapon') as HTMLInputElement).checked,
+        assistExtraInvuln: (document.getElementById('set-assist-invuln') as HTMLInputElement)
+          .checked,
+        assistKeepWeapon: (document.getElementById('set-assist-weapon') as HTMLInputElement)
+          .checked,
       };
       this.save.updateSettings(patch);
       const s = this.save.getSettings();
@@ -418,12 +451,19 @@ class IronVanguardApp {
       this.sim.assistKeepWeapon = s.assistKeepWeapon;
       document.getElementById('scanline-layer')?.classList.toggle('off', !s.scanlines);
     };
-    ['set-music', 'set-sfx', 'set-shake', 'set-flash', 'set-cb', 'set-scan', 'set-assist-invuln', 'set-assist-weapon'].forEach(
-      (id) => {
-        document.getElementById(id)?.addEventListener('input', updateSet);
-        document.getElementById(id)?.addEventListener('change', updateSet);
-      }
-    );
+    [
+      'set-music',
+      'set-sfx',
+      'set-shake',
+      'set-flash',
+      'set-cb',
+      'set-scan',
+      'set-assist-invuln',
+      'set-assist-weapon',
+    ].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', updateSet);
+      document.getElementById(id)?.addEventListener('change', updateSet);
+    });
 
     // Top bar quick actions
     click('btn-top-mute', () => {

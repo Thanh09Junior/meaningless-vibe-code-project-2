@@ -48,9 +48,30 @@ export function createDefaultSaveData(): SaveDataV1 {
     version: 1,
     settings: createDefaultSettings(),
     highScores: [
-      { name: 'VANGUARD', score: 25000, difficulty: 'normal', stageReached: 3, medal: 'A', date: '2026-01-01' },
-      { name: 'STRIKER', score: 15000, difficulty: 'normal', stageReached: 2, medal: 'B', date: '2026-01-01' },
-      { name: 'FALCON', score: 8000, difficulty: 'easy', stageReached: 1, medal: 'B', date: '2026-01-01' },
+      {
+        name: 'VANGUARD',
+        score: 25000,
+        difficulty: 'normal',
+        stageReached: 3,
+        medal: 'A',
+        date: '2026-01-01',
+      },
+      {
+        name: 'STRIKER',
+        score: 15000,
+        difficulty: 'normal',
+        stageReached: 2,
+        medal: 'B',
+        date: '2026-01-01',
+      },
+      {
+        name: 'FALCON',
+        score: 8000,
+        difficulty: 'easy',
+        stageReached: 1,
+        medal: 'B',
+        date: '2026-01-01',
+      },
     ],
     clearedStages: [],
   };
@@ -131,9 +152,9 @@ export function parseSaveData(jsonStr: string | null): { data: SaveDataV1; recov
       return { data: createDefaultSaveData(), recovered: true };
     }
     const def = createDefaultSaveData();
-    const s = (parsed.settings && typeof parsed.settings === 'object'
-      ? parsed.settings
-      : {}) as Record<string, unknown>;
+    const s = (
+      parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}
+    ) as Record<string, unknown>;
 
     const settings: GameSettings = {
       musicVolume: clamp01(s.musicVolume, def.settings.musicVolume),

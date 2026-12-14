@@ -39,7 +39,7 @@ export const ENEMY_BULLET_COLORS = {
   },
   colorblind: {
     outer: '#ff7b00', // bright orange outer ring
-    core: '#ffffff',  // pure white center
+    core: '#ffffff', // pure white center
     grenade: '#e040fb', // vivid magenta for grenades
     beam: '#ff7b00',
   },

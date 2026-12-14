@@ -31,15 +31,7 @@ export type GameScreen =
   | 'ENDING'
   | 'CREDITS';
 
-export type InputAction =
-  | 'left'
-  | 'right'
-  | 'up'
-  | 'down'
-  | 'jump'
-  | 'shoot'
-  | 'aimLock'
-  | 'pause';
+export type InputAction = 'left' | 'right' | 'up' | 'down' | 'jump' | 'shoot' | 'aimLock' | 'pause';
 
 export interface PlayerInputState {
   left: boolean;
@@ -71,7 +63,6 @@ export interface PlatformDef {
   w: number;
   h: number;
   oneWay: boolean;
-  collapsing?: boolean;
 }
 
 export interface PitDef {
@@ -81,7 +72,7 @@ export interface PitDef {
 
 export interface HazardDef {
   id: string;
-  kind: 'steam_vent' | 'gantry' | 'laser_gate';
+  kind: 'steam_vent' | 'gantry';
   x: number;
   y: number;
   w: number;

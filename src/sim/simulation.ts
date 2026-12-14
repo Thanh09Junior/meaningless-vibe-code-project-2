@@ -573,6 +573,29 @@ export class Simulation {
     const lives = this.cheatLives ? CHEAT_LIVES : DIFFICULTIES[this.difficulty].lives;
     const cp =
       this.activeCheckpointIndex >= 0 ? this.stage.checkpoints[this.activeCheckpointIndex] : null;
+    if (cp) {
+      if (this.stage.type === 'vertical') {
+        this.camX = 0;
+        this.camY = Math.max(
+          this.stage.bossArenaStart,
+          Math.min(this.stage.height - LOGICAL_H, cp.respawnY - LOGICAL_H * 0.56)
+        );
+        if (this.camY > this.stage.bossArenaStart + 52) {
+          this.inBossArena = false;
+          this.boss = this._makeBoss(this.stage);
+        }
+      } else {
+        this.camY = 0;
+        this.camX = Math.max(
+          0,
+          Math.min(this.stage.bossArenaStart, cp.respawnX - LOGICAL_W * 0.35)
+        );
+        if (this.camX < this.stage.bossArenaStart - 2) {
+          this.inBossArena = false;
+          this.boss = this._makeBoss(this.stage);
+        }
+      }
+    }
     for (let i = 0; i < 2; i++) {
       const p = this.players[i];
       if (!p.active) continue;
@@ -940,7 +963,8 @@ export class Simulation {
 
   private _fireWeapon(p: PlayerEntity): void {
     const spec = WEAPONS[p.weapon];
-    const interval = p.rapidFireTimer > 0 ? spec.fireInterval * RAPID_FIRE_MULTIPLIER : spec.fireInterval;
+    const interval =
+      p.rapidFireTimer > 0 ? spec.fireInterval * RAPID_FIRE_MULTIPLIER : spec.fireInterval;
     p.fireCooldown = interval;
     p.muzzleTimer = 0.06;
     this._emit({ type: 'shoot', weapon: p.weapon, x: p.x, y: p.y });
@@ -1071,7 +1095,10 @@ export class Simulation {
       return;
     }
     const leadX = Math.max(...alivePlayers.map((p) => p.x + p.facing * 24));
-    const desired = Math.min(this.stage.bossArenaStart, Math.max(this.camX, leadX - LOGICAL_W * 0.42));
+    const desired = Math.min(
+      this.stage.bossArenaStart,
+      Math.max(this.camX, leadX - LOGICAL_W * 0.42)
+    );
     this.camX += (desired - this.camX) * Math.min(1, dt * 10);
 
     if (this.camX >= this.stage.bossArenaStart - 2) {
@@ -1231,7 +1258,11 @@ export class Simulation {
           pk.vx = 0;
         }
       }
-      if (this.stage.type !== 'vertical' && !this._isOverPit(pk.x + pk.w / 2) && pk.y + pk.h >= this.stage.groundY) {
+      if (
+        this.stage.type !== 'vertical' &&
+        !this._isOverPit(pk.x + pk.w / 2) &&
+        pk.y + pk.h >= this.stage.groundY
+      ) {
         pk.y = this.stage.groundY - pk.h;
         pk.vy = 0;
         pk.vx = 0;
@@ -1409,7 +1440,8 @@ export class Simulation {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
-      const hitGround = this.stage.type !== 'vertical' && b.gravity && b.y + b.h >= this.stage.groundY;
+      const hitGround =
+        this.stage.type !== 'vertical' && b.gravity && b.y + b.h >= this.stage.groundY;
       if (
         hitGround ||
         b.life <= 0 ||
@@ -1535,7 +1567,10 @@ export class Simulation {
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
 
       // Despawn enemies left far behind camera
-      if (this.stage.type !== 'vertical' && e.x + e.w < this.camX - 60) {
+      if (
+        (this.stage.type !== 'vertical' && e.x + e.w < this.camX - 60) ||
+        (this.stage.type === 'vertical' && e.y > this.camY + LOGICAL_H + 60)
+      ) {
         this.enemies.splice(i, 1);
         continue;
       }
@@ -1615,7 +1650,13 @@ export class Simulation {
 
         case 'grenadier': {
           e.vx = Math.abs(dx) > 120 ? e.facing * spec.speed : 0;
-          e.x += e.vx * dt;
+          e.vy = Math.min(MAX_FALL_SPEED, e.vy + GRAVITY * dt);
+          const nextX = e.x + e.vx * dt;
+          if (!this._isOverPit(nextX + e.w / 2)) {
+            e.x = nextX;
+          }
+          e.y += e.vy * dt;
+          this._landEnemy(e);
           if (onScreen && e.timer <= 0 && e.telegraphTimer <= 0) {
             e.telegraphTimer = spec.telegraphSec;
             e.aimAngle = e.facing > 0 ? -0.9 : -Math.PI + 0.9;
@@ -1648,7 +1689,13 @@ export class Simulation {
 
         case 'shield_unit': {
           e.vx = Math.abs(dx) > 95 ? e.facing * spec.speed : 0;
-          e.x += e.vx * dt;
+          e.vy = Math.min(MAX_FALL_SPEED, e.vy + GRAVITY * dt);
+          const nextX = e.x + e.vx * dt;
+          if (!this._isOverPit(nextX + e.w / 2)) {
+            e.x = nextX;
+          }
+          e.y += e.vy * dt;
+          this._landEnemy(e);
           if (onScreen && e.timer <= 0 && e.telegraphTimer <= 0) {
             e.telegraphTimer = spec.telegraphSec;
             e.aimAngle = Math.atan2(dy, dx);
@@ -1659,8 +1706,12 @@ export class Simulation {
 
         case 'mini_boss': {
           const desiredDist = 130;
-          e.vx = Math.abs(dx) > desiredDist ? e.facing * spec.speed : -e.facing * (spec.speed * 0.4);
-          e.x = Math.max(this.camX + 20, Math.min(this.camX + LOGICAL_W - e.w - 10, e.x + e.vx * dt));
+          e.vx =
+            Math.abs(dx) > desiredDist ? e.facing * spec.speed : -e.facing * (spec.speed * 0.4);
+          e.x = Math.max(
+            this.camX + 20,
+            Math.min(this.camX + LOGICAL_W - e.w - 10, e.x + e.vx * dt)
+          );
           if (onScreen && e.timer <= 0 && e.telegraphTimer <= 0) {
             e.telegraphTimer = spec.telegraphSec;
             e.aimAngle = Math.atan2(dy, dx);
@@ -1684,7 +1735,30 @@ export class Simulation {
 
   private _landEnemy(e: EnemyEntity): void {
     e.onGround = false;
-    if (this.stage.type !== 'vertical' && !this._isOverPit(e.x + e.w / 2) && e.y + e.h >= this.stage.groundY) {
+    if (e.vy >= 0) {
+      for (const plat of this.stage.platforms) {
+        if (
+          e.x + e.w - 2 > plat.x &&
+          e.x + 2 < plat.x + plat.w &&
+          e.y + e.h >= plat.y &&
+          e.y + e.h <= plat.y + 10
+        ) {
+          e.y = plat.y - e.h;
+          e.vy = 0;
+          e.onGround = true;
+          return;
+        }
+      }
+    }
+    if (
+      this.stage.type !== 'vertical' &&
+      !this._isOverPit(e.x + e.w / 2) &&
+      e.y + e.h >= this.stage.groundY
+    ) {
+      e.y = this.stage.groundY - e.h;
+      e.vy = 0;
+      e.onGround = true;
+    } else if (this.stage.type === 'vertical' && e.y + e.h >= this.stage.groundY) {
       e.y = this.stage.groundY - e.h;
       e.vy = 0;
       e.onGround = true;
@@ -1704,7 +1778,13 @@ export class Simulation {
         break;
       case 'wall_turret':
         [-0.22, 0, 0.22].forEach((off) => {
-          this._spawnEnemyBullet(cx, cy, Math.cos(e.aimAngle + off) * spd, Math.sin(e.aimAngle + off) * spd, 5);
+          this._spawnEnemyBullet(
+            cx,
+            cy,
+            Math.cos(e.aimAngle + off) * spd,
+            Math.sin(e.aimAngle + off) * spd,
+            5
+          );
         });
         break;
       case 'rotating_cannon':
@@ -1712,7 +1792,13 @@ export class Simulation {
         break;
       case 'flyer':
         [-0.14, 0.14].forEach((off) => {
-          this._spawnEnemyBullet(cx, cy, Math.cos(e.aimAngle + off) * spd, Math.sin(e.aimAngle + off) * spd, 5);
+          this._spawnEnemyBullet(
+            cx,
+            cy,
+            Math.cos(e.aimAngle + off) * spd,
+            Math.sin(e.aimAngle + off) * spd,
+            5
+          );
         });
         break;
       case 'grenadier': {
@@ -1728,7 +1814,13 @@ export class Simulation {
         break;
       case 'shield_unit':
         [-0.2, 0, 0.2].forEach((off) => {
-          this._spawnEnemyBullet(cx, cy, Math.cos(e.aimAngle + off) * spd, Math.sin(e.aimAngle + off) * spd, 6);
+          this._spawnEnemyBullet(
+            cx,
+            cy,
+            Math.cos(e.aimAngle + off) * spd,
+            Math.sin(e.aimAngle + off) * spd,
+            6
+          );
         });
         break;
       case 'mini_boss':
@@ -1868,7 +1960,15 @@ export class Simulation {
       for (const p of this.players) {
         if (!p.active || !p.alive) continue;
         const hurt = this.getPlayerHurtbox(p);
-        const dist = pointToRayDistance(hurt.x + hurt.w / 2, hurt.y + hurt.h / 2, ox, oy, dx, dy, 400);
+        const dist = pointToRayDistance(
+          hurt.x + hurt.w / 2,
+          hurt.y + hurt.h / 2,
+          ox,
+          oy,
+          dx,
+          dy,
+          400
+        );
         if (dist < 10) this._damagePlayer(p);
       }
     }
@@ -1878,7 +1978,13 @@ export class Simulation {
       if (b.telegraphTimer <= 0) {
         for (let k = 0; k < 4; k++) {
           const a = Math.PI - 0.34 + k * 0.22;
-          this._spawnEnemyBullet(b.x - 4, b.y + 24, Math.cos(a) * 155 * bMul, Math.sin(a) * 155 * bMul, 6);
+          this._spawnEnemyBullet(
+            b.x - 4,
+            b.y + 24,
+            Math.cos(a) * 155 * bMul,
+            Math.sin(a) * 155 * bMul,
+            6
+          );
         }
         this._spawnEnemyBullet(b.x, b.y + 18, -130 * bMul, -195, 7, true, 3.0);
       }
@@ -1975,7 +2081,11 @@ export class Simulation {
         // Summon 2 telegraphed vertical plasma columns
         const target = this._nearestAlivePlayer(b.x, b.y);
         const px = target ? target.x + target.w / 2 : LOGICAL_W / 2;
-        b.beamColumns.push({ x: Math.max(40, Math.min(LOGICAL_W - 40, px)), warn: 0.85, fire: 0.5 });
+        b.beamColumns.push({
+          x: Math.max(40, Math.min(LOGICAL_W - 40, px)),
+          warn: 0.85,
+          fire: 0.5,
+        });
         if (b.phase === 3) {
           const altX = px > LOGICAL_W / 2 ? 96 : LOGICAL_W - 96;
           b.beamColumns.push({ x: altX, warn: 0.95, fire: 0.5 });
@@ -2003,9 +2113,7 @@ export class Simulation {
       b.telegraphTimer -= dt;
       if (b.telegraphTimer <= 0) {
         const target = this._nearestAlivePlayer(b.x, b.y);
-        const baseA = target
-          ? Math.atan2(target.y - (b.y + 38), target.x - b.x)
-          : Math.PI;
+        const baseA = target ? Math.atan2(target.y - (b.y + 38), target.x - b.x) : Math.PI;
         const spread = b.phase === 1 ? [-0.2, 0, 0.2] : [-0.3, -0.1, 0.1, 0.3];
         for (const off of spread) {
           this._spawnEnemyBullet(
